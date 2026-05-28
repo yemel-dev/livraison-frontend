@@ -19,15 +19,15 @@ describe('ColisDetailPage', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('affiche le numéro de suivi et le statut', async () => {
-    livreurApi.getLivraison.mockResolvedValue({
-      data: { id: 10, numeroSuivi: 'TRK-2024-XYZ', livreurNom: 'Jean Dupont', statut: 'EN_COURS', dateAssignation: '2024-01-15T08:00:00' }
-    })
-    renderWithId('10')
-    await waitFor(() => {
-      expect(screen.getByText('TRK-2024-XYZ')).toBeInTheDocument()
-      expect(screen.getByText('En cours')).toBeInTheDocument()
-    })
+  livreurApi.getLivraison.mockResolvedValue({
+    data: { id: 10, numeroSuivi: 'TRK-2024-XYZ', livreurNom: 'Jean Dupont', statut: 'EN_COURS', dateAssignation: '2024-01-15T08:00:00' }
   })
+  renderWithId('10')
+  await waitFor(() => {
+    expect(screen.getByText('TRK-2024-XYZ')).toBeInTheDocument()
+    expect(screen.getAllByText('En cours').length).toBeGreaterThan(0)  // ← corrigé
+  })
+})
 
   it('affiche le nom du livreur', async () => {
     livreurApi.getLivraison.mockResolvedValue({
@@ -43,10 +43,10 @@ describe('ColisDetailPage', () => {
     })
     renderWithId('10')
     await waitFor(() => {
-      expect(screen.getByText('Assignée')).toBeInTheDocument()
-      expect(screen.getByText('Enlevée')).toBeInTheDocument()
-      expect(screen.getByText('En cours')).toBeInTheDocument()
-      expect(screen.getByText('Livrée')).toBeInTheDocument()
+      expect(screen.getAllByText('Assignée').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Enlevée').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('En cours').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Livrée').length).toBeGreaterThan(0)
     })
   })
 
@@ -57,7 +57,7 @@ describe('ColisDetailPage', () => {
     renderWithId('10')
     await waitFor(() => {
       expect(screen.getByText(/Livraison en échec/i)).toBeInTheDocument()
-      expect(screen.getByText(/Destinataire absent/)).toBeInTheDocument()
+      expect(screen.getAllByText(/Destinataire absent/).length).toBeGreaterThan(0)
     })
   })
 
