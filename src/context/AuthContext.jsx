@@ -24,7 +24,7 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await loginApi(email, motDePasse)
       setToken(data.token)
-      setUser({ userId: data.userId, role: data.role, nom: data.nom, prenom: data.prenom })
+      setUser({ userId: data.userId, role: data.role, nom: data.nom, prenom: data.nom })
       return data
     } catch (err) {
       const msg = err.response?.status === 401

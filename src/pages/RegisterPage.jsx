@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 export default function RegisterPage() {
   const { register, loading } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ nom: '', prenom: '', email: '', motDePasse: '' })
+  const [form, setForm] = useState({ nom: '', prenom: '', email: '', motDePasse: '', role: 'CLIENT' })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
 
@@ -67,6 +67,16 @@ export default function RegisterPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
               <input type="password" placeholder="Min. 6 caractères" value={form.motDePasse} onChange={set('motDePasse')} required
                 className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Rôle</label>
+              <select value={form.role} onChange={set('role')}
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="CLIENT">Client</option>
+                <option value="LIVREUR">Livreur</option>
+                <option value="ADMIN">Admin</option>
+              </select>
             </div>
 
             <button type="submit" disabled={loading}
