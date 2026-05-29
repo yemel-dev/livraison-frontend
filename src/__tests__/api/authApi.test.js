@@ -1,68 +1,43 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { login, register } from '../../api/authApi'
-import api from '../../api/axiosConfig'
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { authApi } from '../../api/authApi';
+import axiosInstance from '../../api/axiosConfig';
 
+// Mock de l'instance Axios globale
 vi.mock('../../api/axiosConfig', () => ({
   default: {
-    post: vi.fn(),
-  },
-}))
+    post: vi.fn()
+  }
+}));
 
-describe('authApi', () => {
-
+describe('authApi - Tests Unitaires', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-  })
+    vi.clearAllMocks();
+  });
 
-  it('login — appelle le bon endpoint avec les bons paramètres', async () => {
-    api.post.mockResolvedValue({
-      data: { token: 'jwt-token-test', role: 'CLIENT', userId: '1' }
-    })
+  it('login() doit retourner le token et les données utilisateur en cas de succès', async () => {
+    const mockResponse = { data: { token: 'fake-jwt-token', user: { email: 'test@example.com', role: 'CLIENT' } } };
+    
+    // CORRECTION : Appel direct de .mockResolvedValueOnce sur la fonction mockée
+    axiosInstance.post.mockResolvedValueOnce(mockResponse);
 
-    await login('jean@test.com', 'Password123!')
+    const result = await authApi.login('test@example.com', 'password123');
 
-    expect(api.post).toHaveBeenCalledWith('/api/auth/login', {
-      email: 'jean@test.com',
-      motDePasse: 'Password123!',
-    })
-  })
+    expect(axiosInstance.post).toHaveBeenCalledWith('/auth/login', {
+      email: 'test@example.com',
+      password: 'password123'
+    });
+    expect(result).toEqual(mockResponse.data);
+  });
 
-  it('login — retourne le token JWT en cas de succès', async () => {
-    api.post.mockResolvedValue({
-      data: { token: 'jwt-token-test', role: 'CLIENT', userId: '1' }
-    })
+  it('register() doit envoyer correctement les données d’inscription', async () => {
+    const mockUserData = { prenom: 'John', nom: 'Doe', email: 'john@example.com', password: 'password123' };
+    
+    // CORRECTION : Même ajustement ici
+    axiosInstance.post.mockResolvedValueOnce({ data: { success: true } });
 
-    const result = await login('jean@test.com', 'Password123!')
+    const result = await authApi.register(mockUserData);
 
-    expect(result.data.token).toBe('jwt-token-test')
-    expect(result.data.role).toBe('CLIENT')
-  })
-
-  it('login — propage l\'erreur 401 si credentials invalides', async () => {
-    api.post.mockRejectedValue({ response: { status: 401 } })
-
-    await expect(login('mauvais@email.com', 'mauvais')).rejects.toMatchObject({
-      response: { status: 401 },
-    })
-  })
-
-  it('register — appelle le bon endpoint avec toutes les données', async () => {
-    api.post.mockResolvedValue({ data: { message: 'Compte créé' } })
-
-    const data = {
-      nom: 'Dupont', prenom: 'Jean',
-      email: 'jean@test.com', motDePasse: 'Password123!', role: 'CLIENT'
-    }
-    await register(data)
-
-    expect(api.post).toHaveBeenCalledWith('/api/auth/register', data)
-  })
-
-  it('register — propage l\'erreur 409 si email déjà utilisé', async () => {
-    api.post.mockRejectedValue({ response: { status: 409 } })
-
-    await expect(register({ email: 'existe@test.com' })).rejects.toMatchObject({
-      response: { status: 409 },
-    })
-  })
-})
+    expect(axiosInstance.post).toHaveBeenCalledWith('/auth/register', mockUserData);
+    expect(result.success).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
+import { authApi } from '../api/authApi'; // <-- LA CORRECTION EST ICI
 
 const AuthContext = createContext(null);
 
@@ -13,6 +14,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     setLoading(true);
     try {
+      // Maintenant, authApi est correctement défini et sera intercepté par le mock de Vitest
       const data = await authApi.login(email, password);
       setToken(data.token);
       setUser(data.user);
