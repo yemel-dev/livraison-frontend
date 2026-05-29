@@ -1,9 +1,14 @@
-import api from './axiosConfig'
+import axiosInstance from './axiosConfig';
 
-// POST /api/auth/login
-export const login = (email, motDePasse) =>
-  api.post('/api/auth/login', { email, motDePasse })
+export const authApi = {
+  login: async (email, password) => {
+    const response = await axiosInstance.post('/auth/login', { email, password });
+    return response.data; // Attend un objet contenant { token, user: { id, nom, prenom, email, role } }
+  },
 
-// POST /api/auth/register
-export const register = (data) =>
-  api.post('/api/auth/register', data)
+  register: async (userData) => {
+    // userData: { prenom, nom, email, password }
+    const response = await axiosInstance.post('/auth/register', userData);
+    return response.data;
+  }
+};
