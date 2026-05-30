@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
-import { authApi } from '../api/authApi'; // <-- LA CORRECTION EST ICI
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { authApi, login as loginApi, register as registerApi } from '../api/authApi';
 
 const AuthContext = createContext(null);
 
@@ -10,17 +10,72 @@ export function AuthProvider({ children }) {
     return savedUser ? JSON.parse(savedUser) : null;
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const login = async (email, password) => {
+  // Synchronisation réactive du localStorage (exigée par la branche Livreur/Admin)
+  useEffect(() => {
+    if (token) localStorage.setItem('token', token);
+    else localStorage.removeItem('token');
+  }, [token]);
+
+  useEffect(() => {
+    if (user) localStorage.setItem('user', JSON.stringify(user));
+    else localStorage.removeItem('user');
+  }, [user]);
+
+  const login = async (email, passwordOrMotDePasse) => {
     setLoading(true);
+    setError(null);
     try {
-      // Maintenant, authApi est correctement défini et sera intercepté par le mock de Vitest
-      const data = await authApi.login(email, password);
-      setToken(data.token);
-      setUser(data.user);
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      return data.user;
+      // Détermination dynamique de la fonction à appeler selon l'import disponible
+      const apiCall = loginApi || authApi.login;
+      const res = await apiCall(email, passwordOrMotDePasse);
+      
+      // Extraction adaptative des données (brutes ou encapsulées sous .data)
+      const data = res.data || res;
+      
+      const tokenVal = data.token;
+      const userObj = {
+        id: data.userId || data.user?.id,
+        userId: data.userId || data.user?.id,
+        email: data.user?.email || email,
+        role: data.role || data.user?.role,
+        nom: data.nom || data.user?.nom || '',
+        prenom: data.prenom || data.user?.prenom || ''
+      };
+
+      setToken(tokenVal);
+      setUser(userObj);
+
+      // Hydratation synchrone immédiate pour garantir le succès des assertions de HEAD
+      localStorage.setItem('token', tokenVal);
+      localStorage.setItem('user', JSON.stringify(userObj));
+
+      return userObj;
+    } catch (err) {
+      const msg = err.response?.status === 401
+        ? 'Email ou mot de passe incorrect'
+        : 'Impossible de joindre le serveur';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const register = async (userData) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const apiCall = registerApi || authApi.register;
+      const res = await apiCall(userData);
+      return res.data || res;
+    } catch (err) {
+      const msg = err.response?.status === 409
+        ? 'Cet email est déjà utilisé'
+        : 'Impossible de joindre le serveur';
+      setError(msg);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -35,7 +90,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, loading, login, logout }}>
+    <AuthContext.Provider value={{ token, user, loading, error, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

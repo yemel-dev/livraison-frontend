@@ -18,8 +18,9 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
 
+    // Validation frontend défensive (HEAD)
     if (!validateEmail(email)) {
-      setError('Format d\'email invalide');
+      setError("Format d'email invalide");
       return;
     }
     if (password.length < 6) {
@@ -31,7 +32,8 @@ export default function LoginPage() {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      if (err.response && err.response.status === 401) {
+      // Chaînage optionnel sécurisé de la branche distante
+      if (err.response?.status === 401) {
         setError('Email ou mot de passe incorrect');
       } else {
         setError('Impossible de joindre le serveur');
@@ -43,6 +45,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gradient-to-br from-blue-900 to-blue-600 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md mx-auto">
         <div className="text-center mb-6">
+          <div className="text-5xl mb-2">📦</div> {/* Identité visuelle unifiée */}
           <h1 className="text-3xl font-bold text-blue-800 tracking-tight">LiveTrack</h1>
           <p className="text-gray-500 mt-1">Plateforme de suivi de livraisons</p>
           <hr className="mt-4 border-gray-200" />
@@ -63,7 +66,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className={`w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+              className={`w-full px-4 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none ${
                 error && !validateEmail(email) ? 'border-red-500' : 'border-gray-300'
               }`}
             />
@@ -78,14 +81,14 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-lg"
               >
-                {showPassword ? 'Masquer' : 'Afficher'}
+                {showPassword ? '🙈' : '👁️'}
               </button>
             </div>
           </div>
@@ -93,18 +96,18 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-700 hover:bg-blue-800 text-white font-medium py-2.5 px-4 rounded-xl transition duration-200 disabled:opacity-50 flex justify-center items-center"
+            className="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 px-4 rounded-xl transition duration-200 disabled:opacity-50 flex justify-center items-center gap-2"
           >
-            {loading ? (
-              <span className="animate-spin border-2 border-white border-t-transparent rounded-full h-5 w-5"></span>
-            ) : (
-              'Se connecter'
+            {loading && (
+              <span className="animate-spin border-2 border-white border-t-transparent rounded-full h-4 w-4"></span>
             )}
+            {loading ? 'Connexion...' : 'Se connecter'}
           </button>
         </form>
 
-        <div className="text-center mt-6">
-          <Link to="/register" className="text-sm text-blue-500 hover:underline">
+        <hr className="my-6 border-gray-200" />
+        <div className="text-center">
+          <Link to="/register" className="text-sm text-blue-600 hover:underline font-medium">
             Pas encore inscrit ? Créer un compte
           </Link>
         </div>

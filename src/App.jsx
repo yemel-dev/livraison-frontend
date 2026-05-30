@@ -1,72 +1,74 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider } from './context/AuthContext'
-import ProtectedRoute from './components/ProtectedRoute'
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from './context/AuthContext';
+
+import Navbar from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
 
 // Pages publiques
-import LoginPage    from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 
-// Pages protégées
-import DashboardPage    from './pages/DashboardPage'
-import ColisListPage    from './pages/ColisListPage'
-import ColisCreatePage  from './pages/ColisCreatePage'
-import ColisDetailPage  from './pages/ColisDetailPage'
-import TourneePage      from './pages/TourneePage'
+// Pages protégées communes et spécifiques
+import DashboardPage from './pages/DashboardPage';
+import TourneePage from './pages/TourneePage';
+import ColisListPage from './pages/ColisListPage';
+import ColisCreatePage from './pages/ColisCreatePage';
+import ColisDetailPage from './pages/ColisDetailPage';
+import LivreursPage from './pages/LivreursPage';
 
-/**
- * App.jsx
- * -------
- * Point d'entrée de l'application React.
- * - Fournit AuthProvider à toute l'arbre de composants
- * - Déclare toutes les routes de l'application
- * - Les routes protégées sont enveloppées par ProtectedRoute
- *   avec le ou les rôles autorisés
- *
- * Carte des routes :
- *   /login          → LoginPage          (public)
- *   /register       → RegisterPage       (public)
- *   /               → DashboardPage      (CLIENT | LIVREUR | ADMIN)
- *   /colis          → ColisListPage      (CLIENT | ADMIN)
- *   /colis/nouveau  → ColisCreatePage    (CLIENT)
- *   /colis/:id      → ColisDetailPage    (CLIENT | ADMIN)
- *   /tournee        → TourneePage        (LIVREUR)
- */
-export default function App() {
+// Composant de mise en page unifié pour l'espace connecté
+function Layout({ children }) {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
+    <div className="min-h-screen bg-gray-50">
+      <Navbar />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {children}
+      </main>
+    </div>
+  );
+}
 
-          {/* ── Routes publiques ───────────────────────────────────── */}
-          <Route path="/login"    element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+export default function App() {
+  const { token } = useAuth();
 
-          {/* ── Routes protégées — tous connectés ──────────────────── */}
-          <Route element={<ProtectedRoute roles={['CLIENT', 'LIVREUR', 'ADMIN']} />}>
-            <Route path="/" element={<DashboardPage />} />
-          </Route>
+  return (
+    <Routes>
+      {/* ── Routes publiques (Redirection automatique vers l'accueil si déjà connecté) ── */}
+      <Route path="/login" element={!token ? <LoginPage /> : <Navigate to="/" replace />} />
+      <Route path="/register" element={!token ? <RegisterPage /> : <Navigate to="/" replace />} />
 
-          {/* ── Routes CLIENT + ADMIN ──────────────────────────────── */}
-          <Route element={<ProtectedRoute roles={['CLIENT', 'ADMIN']} />}>
-            <Route path="/colis"     element={<ColisListPage />} />
-            <Route path="/colis/:id" element={<ColisDetailPage />} />
-          </Route>
+      {/* ── Routes protégées globales (Tous rôles authentifiés) ── */}
+      <Route element={<ProtectedRoute roles={['CLIENT', 'LIVREUR', 'ADMIN']} />}>
+        <Route path="/" element={<Layout><DashboardPage /></Layout>} />
+      </Route>
 
-          {/* ── Route CLIENT uniquement ────────────────────────────── */}
-          <Route element={<ProtectedRoute roles={['CLIENT']} />}>
-            <Route path="/colis/nouveau" element={<ColisCreatePage />} />
-          </Route>
+      {/* ── Routes spécifiques CLIENT + ADMIN (Spécifications HEAD) ── */}
+      <Route element={<ProtectedRoute roles={['CLIENT', 'ADMIN']} />}>
+        <Route path="/colis" element={<Layout><ColisListPage /></Layout>} />
+        <Route path="/colis/:id" element={<Layout><ColisDetailPage /></Layout>} />
+      </Route>
 
-          {/* ── Route LIVREUR uniquement ───────────────────────────── */}
-          <Route element={<ProtectedRoute roles={['LIVREUR']} />}>
-            <Route path="/tournee" element={<TourneePage />} />
-          </Route>
+      {/* ── Routes spécifiques CLIENT uniquement (Spécifications HEAD) ── */}
+      <Route element={<ProtectedRoute roles={['CLIENT']} />}>
+        <Route path="/colis/nouveau" element={<Layout><ColisCreatePage /></Layout>} />
+      </Route>
 
-          {/* ── Fallback — toute URL inconnue vers login ───────────── */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
+      {/* ── Routes spécifiques ADMIN uniquement (Spécifications Branche Distante) ── */}
+      <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+        <Route path="/livreurs" element={<Layout><LivreursPage /></Layout>} />
+        <Route path="/livraisons" element={<Layout><ColisListPage /></Layout>} />
+        <Route path="/livraisons/assigner" element={<Layout><ColisCreatePage /></Layout>} />
+        <Route path="/livraisons/:id" element={<Layout><ColisDetailPage /></Layout>} />
+      </Route>
 
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
-  )
+      {/* ── Routes spécifiques LIVREUR uniquement (Spécifications Branche Distante) ── */}
+      <Route element={<ProtectedRoute roles={['LIVREUR']} />}>
+        <Route path="/tournee" element={<Layout><TourneePage /></Layout>} />
+        <Route path="/historique" element={<Layout><ColisListPage historique /></Layout>} />
+      </Route>
+
+      {/* ── Fallback automatique vers l'environnement approprié ── */}
+      <Route path="*" element={<Navigate to={token ? '/' : '/login'} replace />} />
+    </Routes>
+  );
 }
