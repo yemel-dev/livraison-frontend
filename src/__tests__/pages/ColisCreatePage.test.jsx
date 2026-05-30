@@ -2,97 +2,110 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import ColisCreatePage from '../../pages/ColisCreatePage'
-import * as livreurApi from '../../api/livreurApi'
+import * as colisApi from '../../api/colisApi'
 
-vi.mock('../../api/livreurApi')
+// On mocke la bonne API de création de colis
+vi.mock('../../api/colisApi')
+
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, useNavigate: () => mockNavigate }
 })
 
-const mockLivreurs = [
-  { id: 1, nom: 'Dupont', prenom: 'Jean', vehicule: 'Moto', actif: true },
-  { id: 2, nom: 'Martin', prenom: 'Paul', vehicule: 'Camion', actif: true },
-]
-
-const renderPage = () => render(<MemoryRouter><ColisCreatePage /></MemoryRouter>)
-
 describe('ColisCreatePage', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('affiche le formulaire d\'assignation après chargement', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    renderPage()
-    await waitFor(() => expect(screen.getByText(/Assigner un colis/i)).toBeInTheDocument())
-    expect(screen.getByPlaceholderText(/TRK-/i)).toBeInTheDocument()
+  beforeEach(() => {
+    vi.clearAllMocks()
   })
 
-  it('affiche les livreurs actifs dans le select', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    renderPage()
+  it('affiche le formulaire de création de colis avec ses sections', () => {
+    render(<MemoryRouter><ColisCreatePage /></MemoryRouter>)
+    
+    expect(screen.getByText('Créer un nouveau colis')).toBeInTheDocument()
+    expect(screen.getByText('Informations Expéditeur')).toBeInTheDocument()
+    expect(screen.getByText('Informations Destinataire')).toBeInTheDocument()
+    expect(screen.getByText('Détails du colis')).toBeInTheDocument()
+  })
+
+ it('affiche une erreur si le poids est inférieur à 0.1 kg ou supérieur à 30 kg', async () => {
+    // 1. Englober dans MemoryRouter est une bonne pratique car le composant utilise useNavigate
+    render(<MemoryRouter><ColisCreatePage /></MemoryRouter>); 
+
+    // 2. Récupérer l'input du poids et changer sa valeur à 35
+    const poidsInput = screen.getByLabelText(/Poids \(kg\)/i);
+    fireEvent.change(poidsInput, { target: { value: '35' } });
+
+    // 3. ASTUCE : Déclencher directement l'événement 'submit' sur le formulaire
+    // Cela permet de contourner le blocage natif de HTML5 (champs required manquants / max="30")
+    const form = poidsInput.closest('form');
+    fireEvent.submit(form);
+
+    // 4. Attendre que le message d'erreur généré par notre logique React apparaisse
     await waitFor(() => {
-      expect(screen.getByText(/Jean Dupont/)).toBeInTheDocument()
-      expect(screen.getByText(/Paul Martin/)).toBeInTheDocument()
+      expect(screen.getByText(/Le poids doit être compris entre 0.1 kg et 30 kg/i)).toBeInTheDocument();
+    });
+  });
+
+  it('soumet le formulaire avec succès et redirige vers la page de détails du colis', async () => {
+    colisApi.creerColis.mockResolvedValue({ data: { id: 42 } })
+    
+    const { container } = render(<MemoryRouter><ColisCreatePage /></MemoryRouter>)
+    
+    // Remplissage des champs obligatoires
+    fireEvent.change(container.querySelector('input[name="expediteurNom"]'), { target: { value: 'Jean Expéditeur' } })
+    fireEvent.change(container.querySelector('textarea[name="expediteurAdresse"]'), { target: { value: '10 Rue de Paris' } })
+    fireEvent.change(container.querySelector('input[name="expediteurEmail"]'), { target: { value: 'jean@gmail.com' } })
+    
+    fireEvent.change(container.querySelector('input[name="destinataireNom"]'), { target: { value: 'Paul Destinataire' } })
+    fireEvent.change(container.querySelector('textarea[name="destinataireAdresse"]'), { target: { value: '20 Avenue de Lyon' } })
+    fireEvent.change(container.querySelector('input[name="destinataireEmail"]'), { target: { value: 'paul@gmail.com' } })
+    
+    fireEvent.click(screen.getByRole('button', { name: /Créer le colis/i }))
+    
+    await waitFor(() => {
+      expect(colisApi.creerColis).toHaveBeenCalledWith({
+        expediteurNom: 'Jean Expéditeur',
+        expediteurAdresse: '10 Rue de Paris',
+        expediteurEmail: 'jean@gmail.com',
+        destinataireNom: 'Paul Destinataire',
+        destinataireAdresse: '20 Avenue de Lyon',
+        destinataireEmail: 'paul@gmail.com',
+        poids: 0.1,
+        description: '',
+        optionService: 'STANDARD'
+      })
+      expect(mockNavigate).toHaveBeenCalledWith('/colis/42')
     })
   })
 
-  it('affiche une erreur si les champs sont vides à la soumission', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    renderPage()
-    await waitFor(() => screen.getByText(/Assigner le colis/i))
-    fireEvent.click(screen.getByText(/Assigner le colis/i))
-    expect(screen.getByText(/requis/i)).toBeInTheDocument()
+  it('affiche un message d\'erreur si l\'API de création échoue', async () => {
+    colisApi.creerColis.mockRejectedValue({
+  response: { data: { message: 'Erreur serveur : impossible de créer le colis' } }
+})
+    
+    const { container } = render(<MemoryRouter><ColisCreatePage /></MemoryRouter>)
+    
+    // On remplit aussi les champs ici pour déclencher l'appel à l'API
+    fireEvent.change(container.querySelector('input[name="expediteurNom"]'), { target: { value: 'Jean' } })
+    fireEvent.change(container.querySelector('textarea[name="expediteurAdresse"]'), { target: { value: 'Paris' } })
+    fireEvent.change(container.querySelector('input[name="expediteurEmail"]'), { target: { value: 'jean@gmail.com' } })
+    fireEvent.change(container.querySelector('input[name="destinataireNom"]'), { target: { value: 'Paul' } })
+    fireEvent.change(container.querySelector('textarea[name="destinataireAdresse"]'), { target: { value: 'Lyon' } })
+    fireEvent.change(container.querySelector('input[name="destinataireEmail"]'), { target: { value: 'paul@gmail.com' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /Créer le colis/i }))
+    
+    await waitFor(() => {
+      expect(screen.getByText(/Erreur serveur : impossible de créer le colis/i)).toBeInTheDocument()
+    })
   })
 
-  it('soumet le formulaire et appelle assignerColis avec les bons paramètres', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    livreurApi.assignerColis.mockResolvedValue({ data: { id: 10, statut: 'ASSIGNEE' } })
-    renderPage()
-    await waitFor(() => screen.getByPlaceholderText(/TRK-/i))
-    fireEvent.change(screen.getByPlaceholderText(/TRK-/i), { target: { value: 'TRK-2024-001' } })
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
-    fireEvent.click(screen.getByText(/Assigner le colis/i))
-    await waitFor(() =>
-      expect(livreurApi.assignerColis).toHaveBeenCalledWith({ numeroSuivi: 'TRK-2024-001', livreurId: 1 })
-    )
-  })
-
-  it('affiche le message de succès après assignation', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    livreurApi.assignerColis.mockResolvedValue({ data: { id: 10, statut: 'ASSIGNEE' } })
-    renderPage()
-    await waitFor(() => screen.getByPlaceholderText(/TRK-/i))
-    fireEvent.change(screen.getByPlaceholderText(/TRK-/i), { target: { value: 'TRK-001' } })
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
-    fireEvent.click(screen.getByText(/Assigner le colis/i))
-    await waitFor(() => expect(screen.getByText(/succès/i)).toBeInTheDocument())
-  })
-
-  it('affiche une erreur si l\'API assignerColis échoue', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    livreurApi.assignerColis.mockRejectedValue({ response: { data: { message: 'Numéro de suivi introuvable' } } })
-    renderPage()
-    await waitFor(() => screen.getByPlaceholderText(/TRK-/i))
-    fireEvent.change(screen.getByPlaceholderText(/TRK-/i), { target: { value: 'TRK-INVALID' } })
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
-    fireEvent.click(screen.getByText(/Assigner le colis/i))
-    await waitFor(() => expect(screen.getByText(/introuvable/i)).toBeInTheDocument())
-  })
-
-  it('désactive le bouton si aucun livreur actif disponible', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: [] })
-    renderPage()
-    await waitFor(() => screen.getByText(/Assigner le colis/i))
-    expect(screen.getByText(/Assigner le colis/i).closest('button')).toBeDisabled()
-    expect(screen.getByText(/Aucun livreur actif/i)).toBeInTheDocument()
-  })
-
-  it('le bouton Annuler navigue vers /livraisons', async () => {
-    livreurApi.getLivreursActifs.mockResolvedValue({ data: mockLivreurs })
-    renderPage()
-    await waitFor(() => screen.getByText(/Annuler/))
-    fireEvent.click(screen.getByText(/Annuler/))
-    expect(mockNavigate).toHaveBeenCalledWith('/livraisons')
+  it('le bouton Annuler navigue vers la liste des colis (/colis)', () => {
+    render(<MemoryRouter><ColisCreatePage /></MemoryRouter>)
+    
+    const boutonAnnuler = screen.getByRole('button', { name: /Annuler/i })
+    fireEvent.click(boutonAnnuler)
+    
+    expect(mockNavigate).toHaveBeenCalledWith('/colis')
   })
 })

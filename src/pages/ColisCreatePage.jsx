@@ -1,108 +1,153 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { getLivreursActifs, assignerColis } from '../api/livreurApi'
-import LoadingSpinner from '../components/LoadingSpinner'
-import ErrorMessage from '../components/ErrorMessage'
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { creerColis } from '../api/colisApi';
+import ErrorMessage from '../components/ErrorMessage';
 
 export default function ColisCreatePage() {
-  const navigate = useNavigate()
-  const [livreurs, setLivreurs] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [saving,  setSaving]    = useState(false)
-  const [error,   setError]     = useState('')
-  const [formError, setFormError] = useState('')
-  const [form, setForm] = useState({ numeroSuivi: '', livreurId: '' })
-  const [success, setSuccess] = useState(false)
+  const navigate = useNavigate();
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    getLivreursActifs()
-      .then(r => setLivreurs(r.data))
-      .catch(() => setError('Impossible de charger les livreurs actifs.'))
-      .finally(() => setLoading(false))
-  }, [])
+  const [formData, setFormData] = useState({
+    expediteurNom: '',
+    expediteurAdresse: '',
+    expediteurEmail: '',
+    destinataireNom: '',
+    destinataireAdresse: '',
+    destinataireEmail: '',
+    poids: 0.1,
+    description: '',
+    optionService: 'STANDARD'
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: name === 'poids' ? parseFloat(value) : value
+    }));
+  };
+
+  const handleServiceSelect = (service) => {
+    setFormData((prev) => ({ ...prev, optionService: service }));
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setFormError('')
-    if (!form.numeroSuivi.trim() || !form.livreurId) {
-      setFormError('Numéro de suivi et livreur sont requis.'); return
-    }
-    setSaving(true)
-    try {
-      await assignerColis({ numeroSuivi: form.numeroSuivi.trim(), livreurId: Number(form.livreurId) })
-      setSuccess(true)
-      setTimeout(() => navigate('/livraisons'), 1500)
-    } catch (err) {
-      setFormError(err.response?.data?.message ?? 'Erreur lors de l\'assignation.')
-    } finally { setSaving(false) }
-  }
+    e.preventDefault();
+    setError(null);
 
-  if (loading) return <LoadingSpinner message="Chargement des livreurs..." />
-  if (error)   return <ErrorMessage message={error} />
+    if (formData.poids < 0.1 || formData.poids > 30) {
+      setError("Le poids doit être compris entre 0.1 kg et 30 kg.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await creerColis(formData);
+      navigate(`/colis/${response.data.id}`);
+    } catch (err) {
+      setError(err.response?.data?.message || "Une erreur est survenue lors de la création du colis.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="max-w-xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Assigner un colis</h1>
-        <p className="text-gray-500 text-sm mt-1">Associer un numéro de suivi à un livreur actif</p>
-      </div>
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">Créer un nouveau colis</h1>
+      
+      {error && <ErrorMessage message={error} />}
 
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        {success ? (
-          <div className="text-center py-8">
-            <p className="text-5xl mb-3">✅</p>
-            <p className="text-green-700 font-semibold text-lg">Colis assigné avec succès !</p>
-            <p className="text-gray-400 text-sm mt-1">Redirection en cours...</p>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Section Expéditeur */}
+        <div className="bg-blue-50 rounded-xl p-6 border border-blue-100">
+          <h2 className="text-lg font-semibold text-blue-900 mb-4">Informations Expéditeur</h2>
+          <div className="grid grid-cols-1 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Nom complet *</label>
+              <input type="text" name="expediteurNom" required value={formData.expediteurNom} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Adresse complète *</label>
+              <textarea name="expediteurAdresse" rows="2" required value={formData.expediteurAdresse} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none"></textarea>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Email *</label>
+              <input type="email" name="expediteurEmail" required value={formData.expediteurEmail} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none" />
+            </div>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {formError && <ErrorMessage message={formError} />}
+        </div>
 
+        {/* Section Destinataire */}
+        <div className="bg-green-50 rounded-xl p-6 border border-green-100">
+          <h2 className="text-lg font-semibold text-green-900 mb-4">Informations Destinataire</h2>
+          <div className="grid grid-cols-1 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Numéro de suivi</label>
-              <input
-                type="text"
-                placeholder="ex: TRK-20240101-XXXXX"
-                value={form.numeroSuivi}
-                onChange={(e) => setForm({ ...form, numeroSuivi: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <p className="text-xs text-gray-400 mt-1">Le numéro doit correspondre à un colis existant dans le colis-service.</p>
+              <label className="block text-sm font-medium text-gray-700">Nom complet *</label>
+              <input type="text" name="destinataireNom" required value={formData.destinataireNom} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Adresse complète *</label>
+              <textarea name="destinataireAdresse" rows="2" required value={formData.destinataireAdresse} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none"></textarea>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Email *</label>
+              <input type="email" name="destinataireEmail" required value={formData.destinataireEmail} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none" />
+            </div>
+          </div>
+        </div>
+
+        {/* Détails du colis */}
+        <div className="bg-gray-50 rounded-xl p-6 border border-gray-200">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Détails du colis</h2>
+          <div className="grid grid-cols-1 gap-4">
+            <div>
+              <label htmlFor="poids" className="block text-sm font-medium text-gray-700">Poids (kg) *</label>
+              <input id="poids" type="number" name="poids" step="0.1" min="0.1" max="30" required value={formData.poids} onChange={handleChange} className="mt-1 w-32 p-2 border rounded-lg bg-white outline-none" />
+            </div>
+            
+            {/* Le <div> manquant a été ajouté ici */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Description (optionnelle)</label>
+              <textarea name="description" rows="2" value={formData.description} onChange={handleChange} className="mt-1 w-full p-2 border rounded-lg bg-white outline-none"></textarea>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Livreur</label>
-              <select
-                value={form.livreurId}
-                onChange={(e) => setForm({ ...form, livreurId: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-              >
-                <option value="">-- Sélectionner un livreur --</option>
-                {livreurs.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.prenom} {l.nom} — {l.vehicule}
-                  </option>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Option de service *</label>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {[
+                  { id: 'STANDARD', label: 'STANDARD', desc: '3-5 jours' },
+                  { id: 'EXPRESS', label: 'EXPRESS', desc: '24h' },
+                  { id: 'ECONOMIQUE', label: 'ÉCONOMIQUE', desc: '7-10 jours' }
+                ].map((srv) => (
+                  <div
+                    key={srv.id}
+                    onClick={() => handleServiceSelect(srv.id)}
+                    className={`cursor-pointer p-4 rounded-xl border text-center transition-all ${
+                      formData.optionService === srv.id
+                        ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500'
+                        : 'border-gray-200 bg-white hover:bg-gray-50'
+                    }`}
+                  >
+                    <p className="font-bold text-gray-900 text-sm">{srv.label}</p>
+                    <p className="text-xs text-gray-500 mt-1">{srv.desc}</p>
+                  </div>
                 ))}
-              </select>
-              {livreurs.length === 0 && (
-                <p className="text-xs text-orange-500 mt-1">Aucun livreur actif disponible.</p>
-              )}
+              </div>
             </div>
+          </div>
+        </div>
 
-            <div className="flex gap-3 pt-2">
-              <button type="button" onClick={() => navigate('/livraisons')}
-                className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-                Annuler
-              </button>
-              <button type="submit" disabled={saving || livreurs.length === 0}
-                className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
-                {saving && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-                {saving ? 'Assignation...' : '📦 Assigner le colis'}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+        {/* Actions */}
+        <div className="flex gap-4 items-center">
+          <button type="button" onClick={() => navigate('/colis')} className="w-1/2 py-3 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors">
+            Annuler
+          </button>
+          <button type="submit" disabled={loading} className={`w-1/2 py-3 bg-blue-700 text-white rounded-lg font-medium transition-colors ${loading ? 'opacity-50' : 'hover:bg-blue-800'}`}>
+            {loading ? 'Création...' : 'Créer le colis'}
+          </button>
+        </div>
+      </form>
     </div>
-  )
+  );
 }

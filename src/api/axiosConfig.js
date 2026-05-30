@@ -4,7 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000, // Conservé de la branche Livreur/Admin (évite les requêtes infinies)
+  timeout: 10000, // Évite les requêtes infinies (Livreur/Admin)
   headers: {
     'Content-Type': 'application/json',
   },
@@ -28,7 +28,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Sécurité renforcée avec ?. pour éviter les plantages si le serveur est complètement inaccessible
+    // Sécurité renforcée avec ?. pour éviter les plantages si le serveur est inaccessible
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
@@ -39,9 +39,6 @@ api.interceptors.response.use(
 );
 
 // COMPATIBILITÉ BIDIRECTIONNELLE
-// Permet de supporter à la fois : 
-//   import api from './axiosConfig'
-//   import axiosInstance from './axiosConfig'
-//   import { axiosInstance } from './axiosConfig'
+// Permet de supporter toutes les syntaxes d'import à travers l'application
 export { api, api as axiosInstance };
 export default api;
