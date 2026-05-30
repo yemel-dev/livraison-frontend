@@ -6,7 +6,6 @@ export default function RegisterPage() {
   const { register, loading } = useAuth();
   const navigate = useNavigate();
 
-  // Combinaison des états de formulaires (Modèle distant + Confirmation HEAD)
   const [form, setForm] = useState({
     nom: '',
     prenom: '',
@@ -18,7 +17,6 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  // Indicateur de force du mot de passe (HEAD) adapté au modèle distant
   const getPasswordStrength = () => {
     if (!form.motDePasse) return { text: '', color: '' };
     if (form.motDePasse.length < 6) return { text: 'Trop court (min 6 chars)', color: 'text-red-500' };
@@ -36,7 +34,6 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    // Validations de sécurité cumulées (HEAD + Distante)
     if (form.motDePasse.length < 6) {
       setError('Le mot de passe doit faire au moins 6 caractères.');
       return;
@@ -86,7 +83,6 @@ export default function RegisterPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Prénom & Nom sur la même ligne */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Prénom</label>
@@ -112,7 +108,6 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Email */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Adresse email</label>
               <input
@@ -125,21 +120,6 @@ export default function RegisterPage() {
               />
             </div>
 
-            {/* Sélecteur de rôle (Conservé de la branche Livreur/Admin) */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Rôle / Espace</label>
-              <select
-                value={form.role}
-                onChange={handleChange('role')}
-                className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm"
-              >
-                <option value="CLIENT">Client</option>
-                <option value="LIVREUR">Livreur</option>
-                <option value="ADMIN">Administrateur</option>
-              </select>
-            </div>
-
-            {/* Mot de passe */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
               <input
@@ -157,7 +137,6 @@ export default function RegisterPage() {
               )}
             </div>
 
-            {/* Confirmation de mot de passe (HEAD) */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Confirmer le mot de passe</label>
               <input
@@ -170,7 +149,6 @@ export default function RegisterPage() {
               />
             </div>
 
-            {/* Bouton de soumission avec indicateur de chargement synchrone */}
             <button
               type="submit"
               disabled={loading}

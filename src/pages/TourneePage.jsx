@@ -17,7 +17,7 @@ export default function TourneePage() {
   const [echecError, setEchecError] = useState('')
 
   const load = () => {
-    getMaTournee(user.userId)
+    getMaTournee()
       .then(r => setLivraisons(r.data))
       .catch(() => setError('Impossible de charger votre tournée.'))
       .finally(() => setLoading(false))

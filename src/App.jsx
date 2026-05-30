@@ -15,7 +15,7 @@ import ColisListPage from './pages/ColisListPage';
 import ColisCreatePage from './pages/ColisCreatePage';
 import ColisDetailPage from './pages/ColisDetailPage';
 import LivreursPage from './pages/LivreursPage';
-
+import ColisAssignPage from './pages/ColisAssignPage';
 // Composant de mise en page unifié pour l'espace connecté
 function Layout({ children }) {
   return (
@@ -57,7 +57,7 @@ export default function App() {
       <Route element={<ProtectedRoute roles={['ADMIN']} />}>
         <Route path="/livreurs" element={<Layout><LivreursPage /></Layout>} />
         <Route path="/livraisons" element={<Layout><ColisListPage /></Layout>} />
-        <Route path="/livraisons/assigner" element={<Layout><ColisCreatePage /></Layout>} />
+        <Route path="/livraisons/assigner" element={<Layout><ColisAssignPage /></Layout>} />
         <Route path="/livraisons/:id" element={<Layout><ColisDetailPage /></Layout>} />
       </Route>
 

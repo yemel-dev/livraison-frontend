@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import { getTousLivreurs, creerLivreur, modifierLivreur, toggleActifLivreur, supprimerLivreur } from '../api/livreurApi'
+import { register as inscrireUtilisateur } from '../api/authApi'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 
-const EMPTY_FORM = { nom: '', prenom: '', telephone: '', vehicule: '' }
+const EMPTY_FORM = { nom: '', prenom: '', telephone: '', vehicule: '', email: '', motDePasse: '' }
 
 export default function LivreursPage() {
-  const [livreurs, setLivreurs] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [error, setError]       = useState('')
-  const [showModal, setShowModal] = useState(false)
-  const [editTarget, setEditTarget] = useState(null) // null = création, objet = édition
-  const [form, setForm]   = useState(EMPTY_FORM)
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState('')
+  const [livreurs, setLivreurs]     = useState([])
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState('')
+  const [showModal, setShowModal]   = useState(false)
+  const [editTarget, setEditTarget] = useState(null)
+  const [form, setForm]             = useState(EMPTY_FORM)
+  const [saving, setSaving]         = useState(false)
+  const [formError, setFormError]   = useState('')
 
   const load = () => {
     setLoading(true)
@@ -26,7 +27,7 @@ export default function LivreursPage() {
   useEffect(() => { load() }, [])
 
   const openCreate = () => { setEditTarget(null); setForm(EMPTY_FORM); setFormError(''); setShowModal(true) }
-  const openEdit   = (l) => { setEditTarget(l); setForm({ nom: l.nom, prenom: l.prenom, telephone: l.telephone, vehicule: l.vehicule }); setFormError(''); setShowModal(true) }
+  const openEdit   = (l) => { setEditTarget(l); setForm({ nom: l.nom, prenom: l.prenom, telephone: l.telephone, vehicule: l.vehicule, email: '', motDePasse: '' }); setFormError(''); setShowModal(true) }
   const closeModal = () => setShowModal(false)
 
   const handleSave = async (e) => {
@@ -34,13 +35,39 @@ export default function LivreursPage() {
     if (!form.nom || !form.prenom || !form.telephone || !form.vehicule) {
       setFormError('Tous les champs sont requis.'); return
     }
+    if (!editTarget && (!form.email || !form.motDePasse)) {
+      setFormError('Email et mot de passe sont requis pour créer un livreur.'); return
+    }
     setSaving(true); setFormError('')
     try {
-      if (editTarget) await modifierLivreur(editTarget.id, form)
-      else await creerLivreur(form)
+      if (editTarget) {
+        await modifierLivreur(editTarget.id, { nom: form.nom, prenom: form.prenom, telephone: form.telephone, vehicule: form.vehicule })
+      } else {
+        // Étape 1 — Créer le compte utilisateur
+        const registerResponse = await inscrireUtilisateur({
+          nom: form.nom,
+          prenom: form.prenom,
+          email: form.email,
+          motDePasse: form.motDePasse,
+          role: 'LIVREUR'
+        })
+        // Étape 2 — Créer le profil livreur avec l'userId récupéré
+        const userId = registerResponse.data.userId
+        await creerLivreur({
+          nom: form.nom,
+          prenom: form.prenom,
+          telephone: form.telephone,
+          vehicule: form.vehicule,
+          userId: userId
+        })
+      }
       closeModal(); load()
-    } catch {
-      setFormError('Erreur lors de la sauvegarde.')
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setFormError('Cet email est déjà utilisé.')
+      } else {
+        setFormError('Erreur lors de la sauvegarde : ' + (err.response?.data?.message || err.message))
+      }
     } finally { setSaving(false) }
   }
 
@@ -73,7 +100,6 @@ export default function LivreursPage() {
         </button>
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
@@ -129,7 +155,6 @@ export default function LivreursPage() {
         </table>
       </div>
 
-      {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md">
@@ -160,6 +185,20 @@ export default function LivreursPage() {
                 <input value={form.vehicule} onChange={set('vehicule')} placeholder="Moto, Camion..."
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
+              {!editTarget && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Email de connexion</label>
+                    <input type="email" value={form.email} onChange={set('email')} placeholder="livreur@email.com"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe temporaire</label>
+                    <input type="password" value={form.motDePasse} onChange={set('motDePasse')} placeholder="Min. 6 caractères"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </>
+              )}
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal}
                   className="flex-1 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">

@@ -126,7 +126,7 @@ function LivreurDashboard() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getMaTournee(user.userId)
+    getMaTournee()
       .then(r => setTournee(r.data || []))
       .catch(() => setError('Impossible de charger votre tournée.'))
       .finally(() => setLoading(false))
